@@ -1,0 +1,56 @@
+name: test
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'   # weekly, so a broken upstream installer shows up here first
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+        start: [preinstalled, clean]
+    name: ${{ matrix.shell }} / ${{ matrix.start }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove Git and Node.js
+        if: matrix.start == 'clean'
+        shell: powershell
+        run: |
+          Copy-Item setup.ps1, verify.sh $env:RUNNER_TEMP
+          $u = Get-ChildItem "$env:ProgramFiles\Git\unins*.exe" | Select-Object -First 1
+          Start-Process $u.FullName '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 5
+          Remove-Item "$env:ProgramFiles\Git" -Recurse -Force -ErrorAction SilentlyContinue
+          $p = Get-Package -Name 'Node.js*' -ErrorAction SilentlyContinue
+          if ($p) { $p | Uninstall-Package -Force | Out-Null }
+          Remove-Item "$env:ProgramFiles\nodejs" -Recurse -Force -ErrorAction SilentlyContinue
+          if (Test-Path "$env:ProgramFiles\Git\bin\bash.exe") { throw 'Git is still there' }
+          if (Test-Path "$env:ProgramFiles\nodejs\node.exe") { throw 'Node.js is still there' }
+          Write-Host 'Git and Node.js removed'
+      - name: Run setup (as "irm ... | iex" does)
+        shell: powershell
+        run: |
+          $dir = if (Test-Path "$env:RUNNER_TEMP\setup.ps1") { $env:RUNNER_TEMP } else { $PWD.Path }
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw '$dir\setup.ps1' | Invoke-Expression"
+      - name: Run setup again (must change nothing)
+        shell: powershell
+        run: |
+          $dir = if (Test-Path "$env:RUNNER_TEMP\setup.ps1") { $env:RUNNER_TEMP } else { $PWD.Path }
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw '$dir\setup.ps1' | Invoke-Expression"
+      - name: Verify in a new Git Bash login shell
+        shell: powershell
+        run: |
+          $dir = if (Test-Path "$env:RUNNER_TEMP\verify.sh") { $env:RUNNER_TEMP } else { $PWD.Path }
+          # Only what a new window would see: PATH from the registry, not from this job.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+          $bash = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_GIT_BASH_PATH','User')
+          if (-not (Test-Path $bash)) { throw "CLAUDE_CODE_GIT_BASH_PATH is wrong: $bash" }
+          & $bash -l ($dir -replace '\\','/' | ForEach-Object { "$_/verify.sh" })
+          exit $LASTEXITCODE
