@@ -22,7 +22,7 @@ You are running a script from the internet, so [read it first](setup.ps1). It is
 | Installs Claude Code with Anthropic's installer, or npm if that fails | `claude` is on PATH |
 | Points `CLAUDE_CODE_GIT_BASH_PATH` at your Git Bash | never |
 | Installs Codex CLI with npm | `codex` is on PATH |
-| Adds both tools to PATH for Windows and for Git Bash (`~/.bashrc`) | already added |
+| Adds both tools to PATH for Windows and for Git Bash (`~/.bashrc`, and a `~/.bash_profile` that loads it if you have none) | already added |
 | Sets `init.defaultBranch=main` and `core.autocrlf=true` | you already have your own value |
 
 You can run it again at any time.
@@ -47,6 +47,6 @@ Remove-Item "$HOME\.local\bin\claude.exe", "$HOME\.local\share\claude" -Recurse 
 [Environment]::SetEnvironmentVariable('CLAUDE_CODE_GIT_BASH_PATH', $null, 'User')
 ```
 
-Then delete the block between `# >>> win-dev-setup >>>` and `# <<< win-dev-setup <<<` in `~/.bashrc`. Git and Node.js uninstall from Windows Settings.
+Then delete the block between `# >>> win-dev-setup >>>` and `# <<< win-dev-setup <<<` in `~/.bashrc`. If the script created `~/.bash_profile`, it holds only the lines that load `~/.bashrc`, and you can delete it. Git and Node.js uninstall from Windows Settings.
 
 Unofficial. Not affiliated with Anthropic or OpenAI. MIT licensed.
