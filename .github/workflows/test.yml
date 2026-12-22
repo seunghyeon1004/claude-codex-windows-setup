@@ -34,12 +34,12 @@ jobs:
           if (Test-Path "$env:ProgramFiles\Git\bin\bash.exe") { throw 'Git is still there' }
           if (Test-Path "$env:ProgramFiles\nodejs\node.exe") { throw 'Node.js is still there' }
           Write-Host 'Git and Node.js removed'
-      - name: Run setup (as "irm ... | iex" does)
+      - name: Run the one-liner from the README, at this commit
+        if: github.event_name != 'pull_request'
         shell: powershell
         run: |
-          $dir = if (Test-Path "$env:RUNNER_TEMP\setup.ps1") { $env:RUNNER_TEMP } else { $PWD.Path }
-          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw '$dir\setup.ps1' | Invoke-Expression"
-      - name: Run setup again (must change nothing)
+          ${{ matrix.shell }} -NoProfile -Command "irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/setup.ps1 | iex"
+      - name: Run setup from the checkout (a second run must change nothing)
         shell: powershell
         run: |
           $dir = if (Test-Path "$env:RUNNER_TEMP\setup.ps1") { $env:RUNNER_TEMP } else { $PWD.Path }
